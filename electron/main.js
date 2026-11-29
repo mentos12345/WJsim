@@ -1,6 +1,6 @@
 // WJSIM — Electron main process
 'use strict';
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, session, nativeTheme } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
@@ -35,6 +35,7 @@ function createWindow(fileToOpen) {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 640,
     backgroundColor: '#1d1d1d', title: 'WJSIM', show: false,
+    autoHideMenuBar: true, // no white menu strip on Windows/Linux; Alt shows it, and its shortcuts (Ctrl+S…) still work
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -194,6 +195,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('open-file', (e, p) => { e.preventDefault(); if (app.isReady()) createWindow(p); else pendingFile = p; });
   app.whenReady().then(() => {
+    nativeTheme.themeSource = 'dark'; // dark window title bar to match the app
     // no camera, microphone, location, notifications or other device access for pages
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
