@@ -1,6 +1,7 @@
 // WJSIM — Electron main process
 'use strict';
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, session } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 
@@ -111,7 +112,7 @@ function buildMenu() {
     },
     {
       label: 'ช่วยเหลือ',
-      submenu: [{ label: 'เกี่ยวกับและเครดิต', click: () => send('about') }, { type: 'separator' }, { role: 'toggleDevTools', label: 'เครื่องมือนักพัฒนา' }]
+      submenu: [{ label: 'เกี่ยวกับและเครดิต', click: () => send('about') }, { label: 'ตรวจหาอัปเดต…', click: () => checkFromMenu() }, { type: 'separator' }, { role: 'toggleDevTools', label: 'เครื่องมือนักพัฒนา' }]
     }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
@@ -151,6 +152,35 @@ ipcMain.handle('export-ino', async (e, text, defaultName) => {
 ipcMain.on('set-title', (e, title) => { if (!fromApp(e)) return; const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setTitle(String(title).slice(0, 200)); });
 // the in-app MQTT/LoRa bus: forward messages to every other window so several boards can talk
 ipcMain.on('bus-send', (e, msg) => { if (!fromApp(e)) return; try { if (JSON.stringify(msg).length > 1e6) return; } catch (err) { return; } windows.forEach((w) => { if (w.webContents !== e.sender && !w.isDestroyed()) w.webContents.send('bus', msg); }); });
+
+/* ---------- อัปเดตแอป (Windows Setup.exe และ Linux AppImage) ---------- */
+// Mac ต้องเซ็นแอปก่อน และตัว Portable อัปเดตตัวเองไม่ได้ จึงข้ามสองแบบนี้
+const canUpdate = () => app.isPackaged && !isMac && !process.env.PORTABLE_EXECUTABLE_DIR;
+autoUpdater.autoDownload = false; // รอให้ผู้ใช้กดก่อนค่อยโหลด
+const toAll = (ch, data) => windows.forEach((w) => { if (!w.isDestroyed()) w.webContents.send(ch, data); });
+autoUpdater.on('update-available', (i) => toAll('update', { state: 'available', version: i.version }));
+autoUpdater.on('download-progress', (p) => toAll('update', { state: 'downloading', percent: Math.round(p.percent) }));
+autoUpdater.on('update-downloaded', (i) => toAll('update', { state: 'ready', version: i.version }));
+autoUpdater.on('error', (err) => toAll('update', { state: 'error', message: String((err && err.message) || err) }));
+
+async function checkUpdate() {
+  if (!canUpdate()) return { state: 'unsupported' };
+  const r = await autoUpdater.checkForUpdates().catch(() => null);
+  if (!r) return { state: 'error' };
+  return r.updateInfo.version !== app.getVersion() ? { state: 'available', version: r.updateInfo.version } : { state: 'latest' };
+}
+// จากเมนู ช่วยเหลือ → ตรวจหาอัปเดต
+async function checkFromMenu() {
+  const w = BrowserWindow.getFocusedWindow();
+  if (!canUpdate()) { dialog.showMessageBox(w, { message: 'อัปเดตในตัวใช้ได้กับตัวติดตั้ง Windows และ Linux AppImage', detail: 'ดาวน์โหลดเวอร์ชันล่าสุดได้ที่ https://mentos12345.github.io/WJsim/' }); return; }
+  const r = await checkUpdate();
+  if (r.state === 'latest') dialog.showMessageBox(w, { message: `WJSIM v${app.getVersion()} เป็นเวอร์ชันล่าสุดแล้ว` });
+  else if (r.state === 'error') dialog.showMessageBox(w, { type: 'warning', message: 'ตรวจหาอัปเดตไม่ได้', detail: 'ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่' });
+  else toAll('update', r);
+}
+ipcMain.handle('update-check', (e) => (fromApp(e) ? checkUpdate() : { state: 'denied' }));
+ipcMain.handle('update-download', (e) => { if (fromApp(e) && canUpdate()) autoUpdater.downloadUpdate(); });
+ipcMain.handle('update-install', (e) => { if (fromApp(e) && canUpdate()) autoUpdater.quitAndInstall(); });
 
 /* ---------- app lifecycle ---------- */
 const fileArg = (argv) => argv.slice(1).find((a) => /\.(iotf)$/i.test(a) && fs.existsSync(a));
