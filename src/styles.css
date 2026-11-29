@@ -386,3 +386,6 @@ body.basicmode #wireTools,body.basicmode #paletteHint{display:none}
 .moremenu{position:fixed;z-index:115;display:flex;flex-direction:column;min-width:200px;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .moremenu[hidden]{display:none}
 .moremenu .tb{text-align:left;padding:8px 10px;width:100%}
+/* update bar (desktop app): floats at the top, outside the page grid */
+#updateBar{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;background:#14384a;color:#fff;font-size:13px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#updateBar[hidden]{display:none}

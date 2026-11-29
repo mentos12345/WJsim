@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const ed = IOTF.editor, sim = IOTF.sim, iot = IOTF.iot, blocks = IOTF.blocks;
   const host = window.iotfHost || null;
-  const VERSION = '1.9.0';
+  const VERSION = '2.0.0';
   const app = { path: null, isDirty: false, cm: null };
   IOTF.app = app;
   app.pageTitle = document.title;
@@ -355,7 +355,7 @@
       <b>Electron</b> © OpenJS Foundation and Electron contributors — MIT License</p>
       <p class="small muted">ข้อความสัญญาอนุญาตฉบับเต็มอยู่ในไฟล์ LICENSE, CREDITS.md และโฟลเดอร์ vendor ของแอป · ชื่อผลิตภัณฑ์ เช่น Arduino และ ESP32 เป็นเครื่องหมายการค้าของเจ้าของแต่ละราย WJSIM ไม่มีส่วนเกี่ยวข้องกับเจ้าของเหล่านั้น</p>
       <h4>ข้อจำกัดของตัวจำลอง</h4>
-      <p class="small muted">โค้ด C++ ถูกแปลงไปรันในตัวจำลอง รองรับคำสั่ง Arduino ทั่วไปและไลบรารียอดนิยม (WiFi, PubSubClient, DHT, Servo, LiquidCrystal_I2C, Adafruit SSD1306/ILI9341/NeoPixel/MPU6050, HX711, MFRC522, TinyGPSPlus, LoRa, RTClib, SD, Keypad, Stepper, IRremote) รองรับ struct, ESP-NOW, WiFiUDP, WebServer/HTTPClient ระหว่างหลายบอร์ด แต่ยังไม่รองรับ class/template ที่เขียนเอง และไม่ได้จำลองไฟฟ้าแบบละเอียด ควรทดสอบกับบอร์ดจริงก่อนใช้งานจริง</p>
+      <p class="small muted">โค้ด C++ ถูกแปลงไปรันในตัวจำลอง รองรับคำสั่ง Arduino ทั่วไปและไลบรารียอดนิยม (WiFi, PubSubClient, DHT, Servo, LiquidCrystal_I2C, Adafruit SSD1306/ILI9341/NeoPixel/MPU6050, HX711, MFRC522, TinyGPSPlus, LoRa, RTClib, SD, Keypad, Stepper, IRremote) รองรับ struct, ESP-NOW, WiFiUDP, WebServer/HTTPClient ระหว่างหลายบอร์ด รองรับฟังก์ชัน template แต่ยังไม่รองรับ class ที่เขียนเอง และไม่ได้จำลองไฟฟ้าแบบละเอียด ควรทดสอบกับบอร์ดจริงก่อนใช้งานจริง</p>
       <div class="foot"><button class="btn pri" id="abClose">ปิด</button></div>`;
     m.hidden = false; $('abClose').onclick = () => { m.hidden = true; };
   }
