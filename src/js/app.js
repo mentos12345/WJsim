@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const ed = IOTF.editor, sim = IOTF.sim, iot = IOTF.iot, blocks = IOTF.blocks;
   const host = window.iotfHost || null;
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
   const app = { path: null, isDirty: false, cm: null };
   IOTF.app = app;
   app.pageTitle = document.title;
@@ -431,6 +431,19 @@
     const closeModal = () => { $('modal').hidden = true; if (app.onModalClose) { const f = app.onModalClose; app.onModalClose = null; f(); } };
     $('modal').addEventListener('pointerdown', (e) => { if (e.target === $('modal')) closeModal(); });
     initSplitters();
+    // อัปเดตแอป (มีเฉพาะตอนรันเป็นแอปในเครื่อง — บนเว็บไม่มี host.checkUpdate จึงข้ามไป)
+    if (host && host.checkUpdate) {
+      const bar = $('updateBar'), msg = $('updateMsg'), btn = $('updateBtn');
+      const showUpdate = (d) => {
+        if (!d) return;
+        if (d.state === 'available') { bar.hidden = false; msg.textContent = `มีเวอร์ชันใหม่ v${d.version}`; btn.textContent = 'อัปเดต'; btn.disabled = false; btn.onclick = () => host.downloadUpdate(); }
+        if (d.state === 'downloading') { bar.hidden = false; msg.textContent = `กำลังโหลด… ${d.percent}%`; btn.disabled = true; }
+        if (d.state === 'ready') { bar.hidden = false; msg.textContent = `โหลด v${d.version} เสร็จแล้ว`; btn.textContent = 'รีสตาร์ทเพื่ออัปเดต'; btn.disabled = false; btn.onclick = () => host.installUpdate(); }
+        if (d.state === 'error' && !bar.hidden) { msg.textContent = 'อัปเดตไม่สำเร็จ ลองใหม่ภายหลัง'; btn.textContent = 'ลองอีกครั้ง'; btn.disabled = false; btn.onclick = () => host.downloadUpdate(); }
+      };
+      host.onUpdate(showUpdate);
+      setTimeout(() => host.checkUpdate().then(showUpdate).catch(() => { }), 3000); // เช็กหลังเปิดแอป 3 วินาที
+    }
     // phone / iPad portrait: one panel at a time, switched from the bar at the bottom
     app.showView = (v) => {
       if (!document.body.classList.contains('narrow')) return;
