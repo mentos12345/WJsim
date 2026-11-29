@@ -16,6 +16,9 @@
     "dist:linux": "electron-builder --linux",
     "test": "node scripts/test-transpile.js"
   },
+  "dependencies": {
+  "electron-updater": "^6.8.11"
+},
   "devDependencies": {
     "electron": "^45.3.2",
     "electron-builder": "^26.18.0"
@@ -103,7 +106,7 @@
       "syncDesktopName": true,
       "artifactName": "WJSIM-linux.${ext}"
     },
-    "publish": null
+    "publish": { "provider": "github", "owner": "mentos12345", "repo": "WJsim" }
   },
   "desktopName": "wjsim.desktop",
   "repository": {
