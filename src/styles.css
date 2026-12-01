@@ -84,7 +84,7 @@ body.running #wireTools{display:none}
 #stageTools{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:3px}
 #zoomLbl{min-width:42px;text-align:center;color:var(--mu)}
 #stageHint{position:absolute;left:12px;bottom:10px;pointer-events:none;max-width:60%}
-#props{position:absolute;right:10px;top:10px;width:270px;max-height:calc(100% - 60px);overflow:auto;background:rgba(43,43,43,.97);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#props{position:absolute;right:10px;top:10px;width:300px;max-width:calc(100% - 20px);max-height:calc(100% - 60px);overflow:auto;background:rgba(43,43,43,.97);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 #props h3{margin:0 0 2px;font-size:14px}
 #props .row{display:flex;align-items:center;gap:8px;margin:8px 0}
 #props .row label{width:96px;color:var(--mu);flex:none}
@@ -389,3 +389,18 @@ body.basicmode #wireTools,body.basicmode #paletteHint{display:none}
 /* update bar (desktop app): floats at the top, outside the page grid */
 #updateBar{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;background:#14384a;color:#fff;font-size:13px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #updateBar[hidden]{display:none}
+
+/* part info dialog */
+#props .btn.info{margin-left:auto;color:#7cc4ff;border-color:#2f5d80;white-space:nowrap}
+#props .btnrow .btn{padding-left:9px;padding-right:9px}
+#dialog.wide{width:min(760px,94vw);max-height:86vh;overflow:auto}
+#dialog .itable{overflow-x:auto}
+#dialog .itable table{width:100%;border-collapse:collapse;font-size:12.5px}
+#dialog .itable th{text-align:left;color:var(--mu);font-weight:500;padding:4px 6px;border-bottom:1px solid var(--line)}
+#dialog .itable td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+#dialog ul{margin:4px 0 8px;padding-left:20px}
+#dialog li{margin:2px 0}
+#dialog .icode{background:#151515;border:1px solid var(--line);border-radius:6px;padding:10px;white-space:pre;overflow-x:auto;font-size:12px}
+/* wires named by the circuit check */
+#wires .wire.bad{stroke:#ff4d4f!important;stroke-dasharray:6 4;filter:drop-shadow(0 0 3px #ff4d4f)}
+.check .wtag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#5a1f1f;color:#ffb3b3;font-size:11px}

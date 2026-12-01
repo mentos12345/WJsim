@@ -395,15 +395,75 @@
       } else if (unconnected.length) {
         out.push({ lvl: 'warn', part: p.id, msg: `${name}: ขา ${unconnected.map((q) => q.name).join(', ')} ยังไม่ได้ต่อ` });
       }
-      // input-only pin used by an output part
-      const bd = ed.boardDef();
-      if (bd.inputOnly && ['led', 'rgb', 'buzzer', 'servo', 'relay4', 'pixels'].includes(d.kind)) {
-        info.forEach((q) => { const g = nets.gpiosOn(nets.netOf(p.id, q.name)).find((x) => bd.inputOnly.includes(x)); if (g !== undefined) out.push({ lvl: 'err', part: p.id, msg: `${name}: GPIO${g} เป็นขาอินพุตอย่างเดียว ใช้ขับเอาต์พุตไม่ได้` }); });
-      }
     });
+    wireChecks(nets, out);
     if (!out.length) out.push({ lvl: 'ok', msg: 'ไม่พบปัญหา วงจรพร้อมจำลอง' });
     return out;
   };
+
+  /* ---------- checks that point at a wire: a pin wired to the wrong kind of place ---------- */
+  const VCC_PIN = /^(VCC|VDD|VIN|5V|3\.3V|3V3|\+|V\+|12V|VMOT)$/, GND_PIN = /^(GND|VSS|-)$/;
+  const DATA_PIN = /^(SDA|SCL|DATA|DAT|SIG|OUT|AO|AOUT|DO|DOUT|TRIG|ECHO|DIN|PWM|TX|RX|S|DT|Po|STEP|DIR|VERT|HORZ|CLK)$/;
+  const ANALOG_KINDS = new Set(['pot', 'ntc', 'heartbeat', 'acs712', 'turbidity', 'salinity', 'tds', 'ph']);
+  const I2C_KINDS = new Set(['lcd', 'oled', 'mpu', 'bme', 'bh1750', 'rtc', 'oximeter']);
+  const ADC2 = [0, 2, 4, 12, 13, 14, 15, 25, 26, 27];
+  const basicMode = () => ed.isBasic();
+  function wireChecks(nets, out) {
+    const pn = (x) => String(x).replace(/\.\d+$/, '');
+    // the wires that join this pin to the rest of the circuit (straight from it, or the board end of its net)
+    const wiresAt = (pid, pin, bp) => {
+      const direct = ed.project.wires.filter((w) => (w.a.p === pid && w.a.pin === pin) || (w.b.p === pid && w.b.pin === pin));
+      if (direct.length) return direct.map((w) => w.id);
+      const n = nets.netOf(pid, pin);
+      return ed.project.wires.filter((w) => [w.a, w.b].some((e) => (bp ? e.p === bp.board && e.pin === bp.pin : ed.isBoard(ed.part(e.p)))) && [w.a, w.b].some((e) => nets.netOf(e.p, e.pin) === n)).map((w) => w.id);
+    };
+    const say = (lvl, p, pin, msg, bp) => out.push({ lvl, part: p.id, wires: wiresAt(p.id, pin, bp), msg });
+    ed.project.parts.forEach((p) => {
+      const d = P[p.type];
+      if (ed.isBoard(p) || ['breadboard', 'resistor', 'dcmotor', 'button', 'slideswitch', 'dip', 'relay', 'stepper', 'biaxial', 'loadcell'].includes(d.kind)) return;
+      const name = d.name, info = ed.els[p.id] ? ed.els[p.id].el.pinInfo || [] : [];
+      info.filter((q) => q.name === base(q.name)).forEach((q) => {
+        const n = nets.netOf(p.id, q.name); if (n == null) return;
+        const bps = nets.boardPinsOn(n), bp = bps[0];
+        const isV = VCC_PIN.test(q.name) || q.power === 'VCC', isG = GND_PIN.test(q.name) || q.power === 'GND';
+        if (isV || isG) {
+          // in Basic the power pins are joined to VCC/GND for you, so only a wire drawn from the pin itself counts
+          const gpioEnd = ed.project.wires.map((w) => (w.a.p === p.id && w.a.pin === q.name ? w.b : w.b.p === p.id && w.b.pin === q.name ? w.a : null))
+            .filter(Boolean).map((e) => ({ board: e.p, pin: e.pin, gpio: ed.isBoard(ed.part(e.p)) ? ed.gpioOfBoardPin(e.pin, ed.part(e.p)) : undefined })).find((x) => x.gpio !== undefined);
+          const hit = gpioEnd || (!basicMode() && bp);
+          if (hit) return say('err', p, q.name, `${name}: สายที่ขา ${q.name} ไปต่อขา ${pn(hit.pin)} ของบอร์ด แต่ ${q.name} คือ${isV ? 'ขาไฟเลี้ยง ต้องต่อ 3V3/5V/VIN' : 'กราวด์ ต้องต่อ GND'}`, hit);
+          if (!basicMode() && isV && nets.hasGnd(n)) return say('err', p, q.name, `${name}: ขาไฟเลี้ยง ${q.name} ต่อเข้า GND (กลับขั้ว) ต้องต่อ 3V3/5V/VIN`);
+          if (!basicMode() && isG && nets.hasVcc(n)) return say('err', p, q.name, `${name}: ขา ${q.name} ต่อเข้าไฟเลี้ยง (กลับขั้ว) ต้องต่อ GND`);
+          return;
+        }
+        if (!bp) {
+          if (DATA_PIN.test(q.name) && (nets.hasGnd(n) || nets.hasVcc(n))) say('warn', p, q.name, `${name}: ขาสัญญาณ ${q.name} ต่อเข้า${nets.hasGnd(n) ? ' GND' : 'ไฟเลี้ยง'} ควรต่อเข้าขา GPIO ของบอร์ด`);
+          return;
+        }
+        const bd = ed.boardDef(ed.part(bp.board)), g = bp.gpio;
+        // analog reading on a pin that cannot read analog
+        const wantsAnalog = q.analog || /^(AO|AOUT|Po|VERT|HORZ)$/.test(q.name) || (ANALOG_KINDS.has(d.kind) && /^(SIG|OUT|S|A)$/.test(q.name)) || (p.type === 'iotf-waterlevel' && q.name === 'S');
+        if (wantsAnalog && bd) {
+          const analog = new Set((bd.analog || []).concat((bd.blockAnalog || []).map((x) => bd.gpio(x)).filter((x) => x !== undefined)));
+          if (bd === IOTF.BOARDS.esp32 && ADC2.includes(g)) say('warn', p, q.name, `${name}: ${q.name} ต่อที่ ${pn(bp.pin)} ขานี้อ่าน analog ไม่ได้ตอนเปิด WiFi ย้ายไป D32–D35, VP หรือ VN`, bp);
+          else if (!analog.has(g)) say('err', p, q.name, `${name}: ${q.name} ให้ค่าอนาล็อก แต่ต่อที่ ${pn(bp.pin)} ซึ่งอ่าน analog ไม่ได้ ย้ายไป${bd === IOTF.BOARDS.esp32 ? ' D32–D35, VP หรือ VN' : ' A0–A5'}`, bp);
+        }
+        // I2C on other pins than the board's SDA/SCL
+        if (I2C_KINDS.has(d.kind) && bd && bd.i2c) {
+          const role = q.name === 'SDA' || (d.kind === 'oled' && q.name === 'DATA') ? 'sda' : q.name === 'SCL' || (d.kind === 'oled' && q.name === 'CLK') ? 'scl' : null;
+          if (role && g !== bd.i2c[role]) { const right = ed.boardPinForGpio(bd.i2c[role], ed.part(bp.board)); say('warn', p, q.name, `${name}: ${q.name} (I2C) ต่อที่ ${pn(bp.pin)} ควรต่อ ${right ? pn(right) : 'GPIO' + bd.i2c[role]} ซึ่งเป็นขา ${role.toUpperCase()} ของบอร์ด`, bp); }
+        }
+        // UART: TX goes to the board's RX and RX to TX
+        if (bd && bd.uart && (q.name === 'TX' || q.name === 'RX') && ['pms', 'gps', 'pzem'].includes(d.kind)) {
+          if ((q.name === 'TX' && g === bd.uart.tx) || (q.name === 'RX' && g === bd.uart.rx)) say('err', p, q.name, `${name}: ${q.name} ต่อกับ ${pn(bp.pin)} สลับกันอยู่ — TX ของโมดูลต้องต่อ RX ของบอร์ด และ RX ต่อ TX`, bp);
+        }
+        // outputs on input-only pins
+        if (bd && (bd.inputOnly || []).includes(g) && ['led', 'rgb', 'buzzer', 'servo', 'relay4', 'pixels', 'hbridge', 'ultrasonic'].includes(d.kind) && !(d.kind === 'ultrasonic' && q.name === 'ECHO')) say('err', p, q.name, `${name}: ${q.name} ต่อที่ ${pn(bp.pin)} ซึ่งเป็นขาอินพุตอย่างเดียว สั่งเอาต์พุตไม่ได้ ย้ายไปขาอื่น`, bp);
+      });
+    });
+    // the wires to point at on the stage
+    ed.badWires = new Set(out.filter((c) => c.wires && c.lvl !== 'ok').flatMap((c) => c.wires));
+  }
 
   /* ---------- rendering ---------- */
   const world = () => $('world'), layer = () => $('partsLayer');
@@ -595,7 +655,7 @@
       const a = ed.pinPos(w.a.p, w.a.pin), b = ed.pinPos(w.b.p, w.b.pin);
       if (!a || !b) return;
       const raw = wirePath(w, a, b), d = /[CQ]/.test(raw) ? raw : roundCorners(raw);
-      h += `<path class="wire ${w.auto && !(w.points || []).length ? 'auto' : ''} ${ed.selWire === w.id ? 'sel' : ''}" data-wl="${w.id}" d="${d}" stroke="${w.color}"/><path class="wirehit" data-w="${w.id}" d="${d}"><title>${w.a.pin} ↔ ${w.b.pin} · ลากเพื่อดัดสาย</title></path>`;
+      h += `<path class="wire ${w.auto && !(w.points || []).length ? 'auto' : ''} ${ed.selWire === w.id ? 'sel' : ''} ${ed.badWires && ed.badWires.has(w.id) ? 'bad' : ''}" data-wl="${w.id}" d="${d}" stroke="${w.color}"/><path class="wirehit" data-w="${w.id}" d="${d}"><title>${w.a.pin} ↔ ${w.b.pin} · ลากเพื่อดัดสาย</title></path>`;
       if (ed.selWire === w.id && !ed.running) {
         const pts = [a].concat(w.points || []).concat([b]);
         for (let i = 0; i < pts.length - 1; i++) {
@@ -831,6 +891,7 @@
     [pts[i], pts[i + 2]].forEach((n) => { if (!n) return; if (Math.abs(n.x - x) < 6) x = n.x; if (Math.abs(n.y - y) < 6) y = n.y; });
     return { x, y };
   }
+  ed.selectWire = (wid) => { select(null, true); ed.selWire = wid; renderWires(); renderProps(); };
   let lastPt = null;
   function dragBend(e, wid, i, insert) {
     const w = ed.project.wires.find((x) => x.id === wid); if (!w) return;
@@ -1105,7 +1166,7 @@
       });
       if (rows.length) h += `<div class="pinlist">${rows.join('<br>')}</div>`;
     }
-    h += `<div class="btnrow">${ed.running ? '' : '<button class="btn" data-act="rot">หมุน (R)</button><button class="btn" data-act="dup">ทำซ้ำ (D)</button><button class="btn" data-act="del">ลบ</button>'}</div>`;
+    h += `<div class="btnrow">${ed.running ? '' : '<button class="btn" data-act="rot">หมุน (R)</button><button class="btn" data-act="dup">ทำซ้ำ (D)</button><button class="btn" data-act="del">ลบ</button>'}<button class="btn info" data-act="info" title="วิธีใช้ ขาแต่ละขา สเปค และโค้ดตัวอย่าง">ⓘ วิธีใช้</button></div>`;
     box.innerHTML = h;
     box.querySelectorAll('[data-sim]').forEach((inp) => inp.oninput = () => {
       const k = inp.dataset.sim;
@@ -1126,6 +1187,7 @@
       ohm.onkeydown = (e) => { if (e.key === 'Enter') { apply(); ohm.blur(); } };
     }
     box.querySelectorAll('[data-attr]').forEach((s) => s.onchange = () => { p.attrs[s.dataset.attr] = s.value; ed.applyAttrs(p); changed('style'); });
+    const inf = box.querySelector('[data-act=info]'); if (inf) inf.onclick = () => ed.showInfo(p);
     const r = box.querySelector('[data-rfid]'); if (r) r.oninput = () => { p.sim.uid = r.value; };
     const tap = box.querySelector('[data-act=tap]'); if (tap) tap.onclick = () => { p.sim.tap = Date.now(); if (IOTF.sim) IOTF.sim.event('rfid', p); };
     const rot = box.querySelector('[data-act=rot]'); if (rot) rot.onclick = ed.rotateSel;

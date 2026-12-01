@@ -142,8 +142,9 @@
     const errs = list.filter((c) => c.lvl === 'err').length, warns = list.filter((c) => c.lvl === 'warn').length;
     const b = $('checkBadge');
     b.hidden = !(errs || warns); b.textContent = errs || warns; b.className = 'badge' + (errs ? '' : ' warn');
-    $('checkList').innerHTML = list.map((c, i) => `<div class="check ${c.lvl}" data-i="${i}"><span class="ic">${c.lvl === 'err' ? '!' : c.lvl === 'warn' ? '!' : '✓'}</span><span>${IOTF.safety.esc(c.msg)}</span></div>`).join('');
-    $('checkList').querySelectorAll('.check').forEach((d) => d.onclick = () => { const c = list[+d.dataset.i]; if (c.part) ed.select(c.part); });
+    $('checkList').innerHTML = list.map((c, i) => `<div class="check ${c.lvl}" data-i="${i}"><span class="ic">${c.lvl === 'err' ? '!' : c.lvl === 'warn' ? '!' : '✓'}</span><span>${IOTF.safety.esc(c.msg)}${c.wires && c.wires.length ? ' <span class="wtag">ดูสาย</span>' : ''}</span></div>`).join('');
+    $('checkList').querySelectorAll('.check').forEach((d) => d.onclick = () => { const c = list[+d.dataset.i]; if (c.wires && c.wires.length) ed.selectWire(c.wires[0]); else if (c.part) ed.select(c.part); });
+    ed.renderWires(); // wires named in a problem are drawn red
     document.querySelectorAll('.part.err').forEach((x) => x.classList.remove('err'));
     list.filter((c) => c.lvl === 'err' && c.part && ed.els[c.part]).forEach((c) => ed.els[c.part].wrap.classList.add('err'));
     return list;
