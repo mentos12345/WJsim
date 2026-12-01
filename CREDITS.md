@@ -33,13 +33,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Original drawings (41 parts)
+### Original drawings (61 parts)
 pH Sensor, TDS Sensor, Load Cell, RFID RC522, GPS NEO-6M, LoRa SX1278, 4-channel Relay Module,
 DHT11, DS18B20, soil moisture, rain, water level, MQ-135, IR obstacle, TCRT5000, TTP223 touch, reed switch,
 SW-420, BME280, BMP280, BH1750, PMS5003, ACS712, PZEM-004T, YF-S201, MAX30102, salinity sensor, turbidity sensor, float switch, Arduino UNO R4 WiFi and UNO R4 Minima boards,
 TT gear motor, water pump, vibration motor, L298N, L9110S, 28BYJ-48 with ULN2003, A4988
-and breadboards (half, full, mini)
-were drawn from scratch for WJSIM (`src/js/parts.js`). Copyright (c) 2026 WJSIM Contributors, MIT License.
+and breadboards (half, full, mini), plus 20 boards: ESP32-S2/S3/C3/C6/H2/P4 dev kits, ESP32-S3-BOX-3, M5Stack CoreS3,
+ESP32-2432S028R, Seeed XIAO ESP32-C3/C6/S3, Raspberry Pi Pico/Pico W/Pico 2/Pico 2 W, STM32 Nucleo C031C6 and L031K6, ATtiny85 and Franzininho WiFi
+were drawn from scratch for WJSIM (`src/js/parts.js`, `src/js/boardkit.js`). Copyright (c) 2026 WJSIM Contributors, MIT License.
 No artwork from Fritzing (CC BY-SA 3.0) or from product photos was used.
 
 ## Software
@@ -54,7 +55,7 @@ No artwork from Fritzing (CC BY-SA 3.0) or from product photos was used.
 The Electron runtime ships its own license files (`LICENSE.electron.txt`, `LICENSES.chromium.html`) inside every packaged build.
 
 ## Trademarks
-Product and brand names (Arduino, ESP32, Raspberry Pi, Wokwi, ...) belong to their respective owners.
+Product and brand names (Arduino, ESP32, Espressif, Raspberry Pi, STM32, M5Stack, Seeed Studio, Wokwi, ...) belong to their respective owners.
 WJSIM is not affiliated with or endorsed by them. Artwork is used only to show the style of each device.
 
 ## Trademarks

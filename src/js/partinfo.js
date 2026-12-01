@@ -37,7 +37,60 @@
   I['iotf-uno-r4-wifi'] = { what: 'Arduino UNO รุ่นใหม่ ชิป ARM มี WiFi/Bluetooth (ESP32-S3) และจอ LED Matrix 12×8 บนบอร์ด', specs: r4.specs.concat(['WiFi/BLE ผ่านโมดูล ESP32-S3 (ไลบรารี WiFiS3)', 'LED Matrix 12×8 สีแดง (ไลบรารี Arduino_LED_Matrix)']), tips: r4.tips.concat(['WiFi ใช้ #include <WiFiS3.h> คำสั่งเหมือน WiFi ของ ESP32', 'บล็อก LED Matrix อยู่ในหมวดเอาต์พุต']),
     code: '#include "Arduino_LED_Matrix.h"\nArduinoLEDMatrix matrix;\nconst uint32_t heart[] = { 0x3184a444, 0x42081100, 0xa0040000 };\nvoid setup() {\n  matrix.begin();\n  matrix.loadFrame(heart); // รูปหัวใจบนจอ 12×8\n}\nvoid loop() {}' };
   I['iotf-uno-r4-minima'] = { what: 'Arduino UNO R4 รุ่นพื้นฐาน ชิป ARM เร็วกว่า R3 มาก ไม่มี WiFi', specs: r4.specs, tips: r4.tips, code: unoBase.code };
-  I.franzininho = { what: 'บอร์ดเล็กชิป ATtiny85 มี 6 ขา (PB0–PB5) เหมาะกับงานง่าย ๆ ขนาดเล็ก', specs: ['ATtiny85 · Flash 8 KB · RAM 512 B', 'ไฟ 5V · PWM ที่ PB0, PB1, PB4 · อนาล็อก PB2–PB5'], tips: ['ไม่มี Serial ฮาร์ดแวร์', 'LED บนบอร์ดอยู่ที่ PB1'] };
+  // ESP32 family (pins are numbered by GPIO: "4" on the board = GPIO4)
+  const blinkOn = (pin, baud = 115200) => `void setup() {\n  Serial.begin(${baud});\n  pinMode(${pin}, OUTPUT);\n}\nvoid loop() {\n  digitalWrite(${pin}, !digitalRead(${pin})); // ไฟกะพริบ\n  delay(500);\n}`;
+  const espTips = (i2c, spi, extra) => [`ตัวเลขบนบอร์ดคือหมายเลข GPIO เขียนในโค้ดตรง ๆ เช่น pinMode(4, OUTPUT)`, `I2C: ${i2c}`, `SPI: ${spi}`, 'ขาทำงานที่ 3.3V ห้ามป้อน 5V เข้าขา GPIO'].concat(extra || []);
+  const espWifi = (tips) => tips.concat(['WiFi ใช้ #include <WiFi.h> เหมือน ESP32 ปกติ']);
+  I['iotf-esp32-s3'] = { what: 'ESP32-S3 DevKitC-1 บอร์ด ESP32 รุ่นใหม่ ดูอัลคอร์ มี USB ในตัว รองรับงาน AI เล็ก ๆ มี WiFi + BLE 5',
+    specs: ['ESP32-S3 ดูอัลคอร์ Xtensa LX7 240 MHz · RAM 512 KB (+PSRAM บางรุ่น)', 'GPIO 0–21, 35–48 · ADC 12 บิต (0–4095) ที่ GPIO1–GPIO10 (ADC1)', 'WiFi 2.4 GHz · Bluetooth 5 (LE) · ESP-NOW', 'USB-C 2 ช่อง (USB-UART และ USB-OTG)'],
+    tips: espWifi(espTips('SDA = 8, SCL = 9', 'MOSI 11, MISO 13, SCK 12, SS 10', ['LED RGB บนบอร์ดอยู่ที่ GPIO48 (ในจำลองแสดงเป็นไฟดวงเดียว)', 'อ่าน analog ใช้ GPIO1–GPIO10 (ADC1) ตอนเปิด WiFi'])), code: blinkOn(48) };
+  I['iotf-esp32-s2'] = { what: 'ESP32-S2 DevKitM-1 ซิงเกิลคอร์ มี USB OTG ในตัว มี WiFi แต่ไม่มี Bluetooth',
+    specs: ['ESP32-S2 Xtensa LX7 240 MHz · RAM 320 KB', 'ADC 13 บิตที่ GPIO1–GPIO10 · DAC 2 ช่อง (GPIO17, GPIO18)', 'WiFi 2.4 GHz · ไม่มี Bluetooth'],
+    tips: espWifi(espTips('SDA = 8, SCL = 9', 'MOSI 35, MISO 37, SCK 36, SS 34', ['LED บนบอร์ดอยู่ที่ GPIO18', 'GPIO46 เป็นขาอินพุตอย่างเดียว'])), code: blinkOn(18) };
+  I['iotf-franzininho-wifi'] = { what: 'Franzininho WiFi บอร์ดการศึกษาจากบราซิล ใช้ชิป ESP32-S2 มี WiFi',
+    specs: I['iotf-esp32-s2'].specs, tips: espWifi(espTips('SDA = 8, SCL = 9', 'MOSI 35, MISO 37, SCK 36', ['LED บนบอร์ดอยู่ที่ GPIO21'])), code: blinkOn(21) };
+  I['iotf-esp32-c3'] = { what: 'ESP32-C3 DevKitM-1 ชิป RISC-V ซิงเกิลคอร์ ราคาถูก ขาน้อย มี WiFi + BLE 5',
+    specs: ['ESP32-C3 RISC-V 160 MHz · RAM 400 KB', 'GPIO 0–10, 18–21 · ADC ที่ GPIO0–GPIO4', 'WiFi 2.4 GHz · Bluetooth 5 (LE) · ESP-NOW'],
+    tips: espWifi(espTips('SDA = 8, SCL = 9', 'MOSI 6, MISO 5, SCK 4, SS 7', ['LED RGB บนบอร์ดอยู่ที่ GPIO8', 'GPIO18/19 คือขา USB ถ้าใช้จะเสียบ USB ไม่ได้'])), code: blinkOn(8) };
+  I['iotf-esp32-c6'] = { what: 'ESP32-C6 DevKitC-1 ชิป RISC-V รองรับ WiFi 6, BLE 5, Zigbee และ Thread (Matter)',
+    specs: ['ESP32-C6 RISC-V 160 MHz · RAM 512 KB', 'ADC ที่ GPIO0–GPIO6', 'WiFi 6 (2.4 GHz) · Bluetooth 5 · IEEE 802.15.4 (Zigbee/Thread)'],
+    tips: espWifi(espTips('SDA = 23, SCL = 22', 'MOSI 19, MISO 20, SCK 21, SS 18', ['LED RGB บนบอร์ดอยู่ที่ GPIO8', 'จำลองได้แค่ WiFi · Zigbee/Thread ยังจำลองไม่ได้'])), code: blinkOn(8) };
+  I['iotf-esp32-h2'] = { what: 'ESP32-H2 DevKitM-1 สำหรับ Zigbee / Thread / BLE ไม่มี WiFi',
+    specs: ['ESP32-H2 RISC-V 96 MHz · RAM 320 KB', 'ADC ที่ GPIO1–GPIO5', 'Bluetooth 5 (LE) · IEEE 802.15.4 (Zigbee/Thread) · ไม่มี WiFi'],
+    tips: espTips('SDA = 12, SCL = 22', 'MOSI 25, MISO 11, SCK 10, SS 0', ['LED RGB บนบอร์ดอยู่ที่ GPIO8', 'ไม่มี WiFi ใช้คำสั่ง WiFi / ESP-NOW ไม่ได้', 'ตำแหน่งขาเป็นการวาดโดยประมาณ']), code: blinkOn(8) };
+  I['iotf-esp32-p4'] = { what: 'ESP32-P4 Function EV Board ชิปประสิทธิภาพสูงสำหรับจอ/กล้อง/มัลติมีเดีย ใช้ ESP32-C6 บนบอร์ดทำ WiFi',
+    specs: ['ESP32-P4 RISC-V ดูอัลคอร์ 400 MHz · PSRAM 32 MB', 'Header 40 ขา (เหมือน Raspberry Pi)', 'WiFi 6 / BLE 5 ผ่าน ESP32-C6 บนบอร์ด'],
+    tips: espTips('SDA = 7, SCL = 8', 'MOSI 32, MISO 33, SCK 36, SS 26', ['ไม่มี LED ที่ตั้งโปรแกรมได้บนบอร์ด ต่อ LED ภายนอกเอง', 'ตำแหน่งขา header 40 ขาเป็นการวาดโดยประมาณ', 'จอ MIPI-DSI และกล้องยังจำลองไม่ได้']), code: blinkOn(20) };
+  const screenTips = ['จอในตัวเขียนด้วย TFT_eSPI หรือ Adafruit_ILI9341 ได้เลย ไม่ต้องต่อสาย', 'ไลบรารี LVGL ยังจำลองไม่ได้'];
+  const tftCode = (rot, title) => `#include <TFT_eSPI.h>\nTFT_eSPI tft = TFT_eSPI();\nvoid setup() {\n  tft.init();\n  tft.setRotation(${rot});\n  tft.fillScreen(TFT_BLACK);\n  tft.setTextColor(TFT_WHITE);\n  tft.setTextDatum(MC_DATUM);\n  tft.drawString("${title}", tft.width() / 2, tft.height() / 2, 4);\n}\nvoid loop() {}`;
+  I['iotf-esp32-s3-box3'] = { what: 'ESP32-S3-BOX-3 ชุดพัฒนาสำเร็จรูปของ Espressif มีจอสัมผัส 2.4" ลำโพง ไมค์ และช่อง PMOD สำหรับต่อเซ็นเซอร์',
+    specs: ['ESP32-S3 · Flash 16 MB · PSRAM 16 MB', 'จอ 2.4" 320×240 (ILI9342C) แบบสัมผัส', 'WiFi 2.4 GHz · BLE 5', 'ช่องต่อด้านล่าง: GPIO 9–14, 21, 38–42 + 3V3/GND'],
+    tips: screenTips.concat(['I2C ด้านล่าง: SDA = 41, SCL = 40', 'จอสัมผัส ลำโพง และไมค์ยังจำลองไม่ได้', 'ตำแหน่งขาเป็นการวาดโดยประมาณ']), code: tftCode(0, 'S3-BOX-3') };
+  I['iotf-m5-cores3'] = { what: 'M5Stack CoreS3 กล่องสำเร็จรูป ESP32-S3 มีจอสัมผัส 2" กล้อง ลำโพง แบตเตอรี่ และพอร์ต Grove A/B/C',
+    specs: ['ESP32-S3 · Flash 16 MB · PSRAM 8 MB', 'จอ 2" 320×240 แบบสัมผัส', 'PORT.A = I2C (SDA 2, SCL 1) · PORT.B = GPIO 8, 9 · PORT.C = UART (RX 18, TX 17)', 'WiFi 2.4 GHz · BLE 5'],
+    tips: ['ใช้ #include <M5CoreS3.h> หรือ <M5Unified.h> แล้วเรียก M5.begin()', 'เขียนจอด้วย M5.Lcd หรือ M5.Display (คำสั่งเหมือน TFT_eSPI)', 'ปุ่มสัมผัส กล้อง และ IMU ยังจำลองไม่ได้'],
+    code: '#include <M5CoreS3.h>\nvoid setup() {\n  M5.begin();\n  M5.Lcd.fillScreen(TFT_BLACK);\n  M5.Lcd.setTextSize(3);\n  M5.Lcd.setCursor(20, 20);\n  M5.Lcd.println("Hello M5");\n}\nvoid loop() {\n  M5.update();\n}' };
+  I['iotf-esp32-cyd'] = { what: 'ESP32-2432S028R หรือ "Cheap Yellow Display" ESP32 ธรรมดาที่มีจอสัมผัส 2.8" ติดมาในตัว ราคาถูก นิยมทำหน้าจอแสดงผล IoT',
+    specs: ['ESP32 (WROOM) 240 MHz · Flash 4 MB', 'จอ 2.8" 240×320 ILI9341 + ทัชสกรีน XPT2046', 'LED RGB (GPIO4, 16, 17 ติดเมื่อ LOW) · LDR ที่ GPIO34 · ลำโพงที่ GPIO26', 'ช่องต่อ P3: GPIO 35, 22, 21 · CN1: GPIO 22, 27 · P1: TX/RX'],
+    tips: screenTips.concat(['setRotation(1) = จอแนวนอน', 'ขาว่างให้ใช้มีน้อย: 22, 27 (และ 35 อ่านอย่างเดียว)', 'I2C ที่ CN1: SDA = 27, SCL = 22']), code: tftCode(1, 'Hello CYD') };
+  const xiaoTips = (i2c, led) => ['เขียนชื่อขาแบบ D0–D10 ในโค้ดได้ เช่น pinMode(D2, OUTPUT)', `I2C: ${i2c}`, led, 'ขาทำงานที่ 3.3V', 'ขนาดเล็กมาก (21×17.5 มม.) เสียบเบรดบอร์ดได้'];
+  I['iotf-xiao-esp32c3'] = { what: 'Seeed Studio XIAO ESP32-C3 บอร์ดจิ๋ว RISC-V มี WiFi + BLE 5', specs: ['ESP32-C3 160 MHz · 11 ขา D0–D10', 'อนาล็อก A0–A2 (D0–D2)', 'WiFi 2.4 GHz · BLE 5'], tips: xiaoTips('SDA = D4, SCL = D5', 'ไม่มี LED ที่ตั้งโปรแกรมได้ ต่อ LED ภายนอก'), code: blinkOn('D10') };
+  I['iotf-xiao-esp32c6'] = { what: 'Seeed Studio XIAO ESP32-C6 บอร์ดจิ๋ว WiFi 6 + BLE 5 + Zigbee/Thread', specs: ['ESP32-C6 160 MHz · 11 ขา D0–D10', 'อนาล็อก A0–A2 (D0–D2)', 'WiFi 6 · BLE 5 · Zigbee/Thread'], tips: xiaoTips('SDA = D4, SCL = D5', 'LED บนบอร์ดอยู่ที่ GPIO15 (LED_BUILTIN)'), code: blinkOn('LED_BUILTIN') };
+  I['iotf-xiao-esp32s3'] = { what: 'Seeed Studio XIAO ESP32-S3 บอร์ดจิ๋วดูอัลคอร์ มี PSRAM 8 MB เหมาะกับงาน AI เล็ก ๆ', specs: ['ESP32-S3 240 MHz · PSRAM 8 MB · 11 ขา D0–D10', 'อนาล็อก A0–A5, A8–A10', 'WiFi 2.4 GHz · BLE 5'], tips: xiaoTips('SDA = D4, SCL = D5', 'LED บนบอร์ดอยู่ที่ GPIO21 (LED_BUILTIN)'), code: blinkOn('LED_BUILTIN') };
+  // Raspberry Pi Pico family
+  const picoTips = ['เขียนเลขขาตามชื่อ GP เช่น GP15 → pinMode(15, OUTPUT)', 'อ่าน analog ได้ 3 ขา: GP26 (A0), GP27 (A1), GP28 (A2) ค่า 0–1023', 'I2C: SDA = GP4, SCL = GP5 · SPI: MOSI GP19, MISO GP16, SCK GP18', 'ขาทำงานที่ 3.3V ห้ามป้อน 5V · VBUS = 5V จาก USB'];
+  const picoCode = 'void setup() {\n  Serial.begin(115200);\n  pinMode(LED_BUILTIN, OUTPUT);\n}\nvoid loop() {\n  digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));\n  delay(500);\n}';
+  I['iotf-pi-pico'] = { what: 'Raspberry Pi Pico บอร์ดไมโครคอนโทรลเลอร์ราคาถูก ชิป RP2040 ดูอัลคอร์ (ไม่มี WiFi)', specs: ['RP2040 ดูอัลคอร์ Cortex-M0+ 133 MHz · RAM 264 KB · Flash 2 MB', 'GPIO 26 ขา (GP0–GP22, GP26–GP28) · PWM ทุกขา', 'ADC 12 บิต 3 ช่อง (ในจำลองให้ค่า 0–1023 แบบ Arduino)'], tips: picoTips.concat(['LED บนบอร์ดอยู่ที่ GP25']), code: picoCode };
+  I['iotf-pi-pico-w'] = { what: 'Raspberry Pi Pico W = Pico ที่มี WiFi + Bluetooth (ชิป CYW43439)', specs: I['iotf-pi-pico'].specs.concat(['WiFi 2.4 GHz · Bluetooth 5.2']), tips: picoTips.concat(['WiFi ใช้ #include <WiFi.h> (Arduino-Pico)', 'LED บนบอร์ดต่อผ่านชิป WiFi ใช้ LED_BUILTIN']), code: picoCode };
+  I['iotf-pi-pico2'] = { what: 'Raspberry Pi Pico 2 รุ่นใหม่ ชิป RP2350 เร็วขึ้น หน่วยความจำมากขึ้น ขาเหมือน Pico เดิม', specs: ['RP2350 ดูอัลคอร์ Cortex-M33 150 MHz · RAM 520 KB · Flash 4 MB', 'ขาเหมือน Pico รุ่นแรกทุกตำแหน่ง'], tips: picoTips.concat(['LED บนบอร์ดอยู่ที่ GP25']), code: picoCode };
+  I['iotf-pi-pico2-w'] = { what: 'Raspberry Pi Pico 2 W = Pico 2 ที่มี WiFi + Bluetooth', specs: I['iotf-pi-pico2'].specs.concat(['WiFi 2.4 GHz · Bluetooth 5.2']), tips: picoTips.concat(['WiFi ใช้ #include <WiFi.h>']), code: picoCode };
+  // STM32 Nucleo
+  const stTips = ['ขาเขียนแบบ Arduino ได้เลย (D2–D13, A0–A5)', 'ขาทำงานที่ 3.3V (ส่วนใหญ่ทน 5V ได้ แต่ analog ห้ามเกิน 3.3V)', 'LED สีเขียวบนบอร์ด (LD) อยู่ที่ D13 (LED_BUILTIN)', 'มี ST-LINK บนบอร์ดสำหรับอัปโหลดและ Serial'];
+  I['iotf-nucleo-c031c6'] = { what: 'STM32 Nucleo-64 C031C6 บอร์ดทดลองจาก ST ชิป ARM Cortex-M0+ ขาวางแบบ Arduino UNO (ใช้ shield ได้)', specs: ['STM32C031C6 Cortex-M0+ 48 MHz · Flash 32 KB · RAM 12 KB', 'Header แบบ Arduino UNO + ST morpho', 'ADC 12 บิต (ในจำลองให้ค่า 0–1023)', 'ไม่มี WiFi'], tips: stTips.concat(['I2C: SDA = D14/A4, SCL = D15/A5', 'ปุ่ม USER (สีน้ำเงิน) ยังกดในจำลองไม่ได้']), code: unoBase.code };
+  I['iotf-nucleo-l031k6'] = { what: 'STM32 Nucleo-32 L031K6 บอร์ดเล็กประหยัดพลังงาน ขาวางแบบ Arduino Nano', specs: ['STM32L031K6 Cortex-M0+ 32 MHz · Flash 32 KB · RAM 8 KB', 'ขาแบบ Arduino Nano · ไม่มี WiFi'], tips: stTips.concat(['I2C: SDA = D4, SCL = D5']), code: unoBase.code };
+  I['iotf-attiny85'] = { what: 'ชิป ATtiny85 ตัวเดียวแบบ 8 ขา (DIP-8) ใช้ทำโปรเจกต์จิ๋วที่ใช้ขาไม่เยอะ', specs: ['ATtiny85 8 MHz (ภายใน) · Flash 8 KB · RAM 512 B', 'ขา I/O 5 ขา PB0–PB4 (PB5 = RESET)', 'ไฟเลี้ยง 2.7–5.5V ที่ขา VCC (ขา 8) · GND ขา 4', 'PWM ที่ PB0, PB1, PB4 · อนาล็อก PB2 (A1), PB4 (A2), PB3 (A3)'],
+    tips: ['ต้องต่อ VCC และ GND เอง (ชิปเปล่า ไม่มีวงจรไฟ)', 'ไม่มี Serial ฮาร์ดแวร์และไม่มี LED บนชิป ต่อ LED + ตัวต้านทานที่ PB0 หรือ PB1', 'จุดเล็ก ๆ บนตัวชิปคือขา 1 (PB5/RESET)'], code: 'void setup() {\n  pinMode(0, OUTPUT); // PB0\n}\nvoid loop() {\n  digitalWrite(0, HIGH); delay(500);\n  digitalWrite(0, LOW);  delay(500);\n}' };
+  I.franzininho = { what:'บอร์ดเล็กชิป ATtiny85 มี 6 ขา (PB0–PB5) เหมาะกับงานง่าย ๆ ขนาดเล็ก', specs: ['ATtiny85 · Flash 8 KB · RAM 512 B', 'ไฟ 5V · PWM ที่ PB0, PB1, PB4 · อนาล็อก PB2–PB5'], tips: ['ไม่มี Serial ฮาร์ดแวร์', 'LED บนบอร์ดอยู่ที่ PB1'] };
 
   /* ---------- lights & sound ---------- */
   I.led = { what: 'หลอดไฟ LED ขาไม่เท่ากัน ขายาวคือ + (Anode) ขาสั้นคือ − (Cathode) กระแสไหลได้ทางเดียว',

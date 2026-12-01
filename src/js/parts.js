@@ -552,14 +552,16 @@ window.IOTF = window.IOTF || {};
       }));
     }
     q(sel) { return this.svg && this.svg.querySelector(sel); }
+    get canvas() { return this.q('canvas'); } // boards with a built-in screen
   }
+  if (window.IOTF_BOARDKIT) Object.assign(CUSTOM, window.IOTF_BOARDKIT.custom);
   Object.keys(CUSTOM).forEach((tag) => { if (!customElements.get(tag)) customElements.define(tag, class extends IotfPart {}); });
 
   /* ---------- boards ---------- */
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-  const BOARDS = {
+  const BOARDS0 = {
     esp32: {
-      name: 'ESP32 DevKit V1', tag: 'esp32-devkit-v1', vref: 3.3, adcMax: 4095, wifi: true, led: { pin: 2, prop: 'led1' },
+      name: 'ESP32 DevKit V1', tag: 'esp32-devkit-v1', family: 'esp32', classic: true, vref: 3.3, adcMax: 4095, wifi: true, led: { pin: 2, prop: 'led1' },
       gpio(n) { const m = /^D(\d+)$/.exec(n); if (m) return +m[1]; return { TX0: 1, RX0: 3, TX2: 17, RX2: 16, VP: 36, VN: 39 }[n]; },
       consts: { A0: 36, A3: 39, A4: 32, A5: 33, A6: 34, A7: 35, A10: 4, A11: 0, A12: 2, A13: 15, A14: 13, A15: 12, A16: 14, A17: 27, A18: 25, A19: 26, LED_BUILTIN: 2, SDA: 21, SCL: 22, SS: 5, MOSI: 23, MISO: 19, SCK: 18, TX: 1, RX: 3 },
       digital: [2, 4, 5, 18, 19, 23, 25, 26, 27, 13, 12, 14, 15, 16, 17, 32, 33],
@@ -571,7 +573,7 @@ window.IOTF = window.IOTF || {};
       level: 'basic'
     },
     uno: {
-      name: 'Arduino Uno', tag: 'arduino-uno', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
+      name: 'Arduino Uno', family: 'avr', tag: 'arduino-uno', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
       gpio(n) { if (/^\d+$/.test(n)) return +n; const m = /^A(\d)$/.exec(n); if (m) return 14 + +m[1]; },
       consts: { A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, LED_BUILTIN: 13, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 },
       digital: [2, 4, 7, 8, 12, 13, 3, 5, 6, 9, 10, 11], analog: [14, 15, 16, 17], pwmPreferred: [3, 5, 6, 9, 10, 11], inputOnly: [],
@@ -580,7 +582,7 @@ window.IOTF = window.IOTF || {};
       level: 'basic'
     },
     nano: {
-      name: 'Arduino Nano', tag: 'arduino-nano', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
+      name: 'Arduino Nano', family: 'avr', tag: 'arduino-nano', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
       gpio(n) { if (/^\d+$/.test(n)) return +n; const m = /^A(\d)$/.exec(n); if (m) return 14 + +m[1]; },
       consts: { A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21, LED_BUILTIN: 13, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 },
       digital: [2, 4, 7, 8, 12, 13, 3, 5, 6, 9, 10, 11], analog: [14, 15, 16, 17, 20, 21], pwmPreferred: [3, 5, 6, 9, 10, 11], inputOnly: [20, 21],
@@ -589,7 +591,7 @@ window.IOTF = window.IOTF || {};
       level: 'advanced'
     },
     mega: {
-      name: 'Arduino Mega', tag: 'arduino-mega', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
+      name: 'Arduino Mega', family: 'avr', tag: 'arduino-mega', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
       gpio(n) { if (/^\d+$/.test(n)) return +n; const m = /^A(\d+)$/.exec(n); if (m) return 54 + +m[1]; return { SDA: 20, SCL: 21 }[n]; },
       consts: Object.assign({ LED_BUILTIN: 13, SDA: 20, SCL: 21, SS: 53, MOSI: 51, MISO: 50, SCK: 52 }, Object.fromEntries(range(0, 15).map((i) => ['A' + i, 54 + i]))),
       digital: range(22, 49).concat([2, 4, 7, 8, 12, 13]), analog: range(54, 69), pwmPreferred: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 44, 45, 46], inputOnly: [],
@@ -598,7 +600,7 @@ window.IOTF = window.IOTF || {};
       level: 'advanced'
     },
     rp2040: {
-      name: 'Nano RP2040 Connect', tag: 'nano-rp2040-connect', vref: 3.3, adcMax: 1023, wifi: true, led: { pin: 13, prop: 'ledBuiltIn' },
+      name: 'Nano RP2040 Connect', family: 'rp2040', tag: 'nano-rp2040-connect', vref: 3.3, adcMax: 1023, wifi: true, led: { pin: 13, prop: 'ledBuiltIn' },
       gpio(n) { const m = /^D(\d+)$/.exec(n); if (m) return +m[1]; const a = /^A(\d)$/.exec(n); if (a) return 14 + +a[1]; return { TX: 1, RX: 0 }[n]; },
       consts: { A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21, LED_BUILTIN: 13, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 },
       digital: range(2, 12), analog: [14, 15, 16, 17, 20, 21], pwmPreferred: [], inputOnly: [20, 21],
@@ -607,7 +609,7 @@ window.IOTF = window.IOTF || {};
       level: 'advanced'
     },
     unor4wifi: {
-      name: 'Arduino UNO R4 WiFi', tag: 'iotf-uno-r4-wifi', vref: 5, adcMax: 1023, wifi: true, wifiLib: 'WiFiS3.h', matrix: true, led: { pin: 13, prop: 'led13' },
+      name: 'Arduino UNO R4 WiFi', family: 'renesas', tag: 'iotf-uno-r4-wifi', vref: 5, adcMax: 1023, wifi: true, wifiLib: 'WiFiS3.h', matrix: true, led: { pin: 13, prop: 'led13' },
       gpio(n) { if (/^\d+$/.test(n)) return +n; const m = /^A(\d)$/.exec(n); if (m) return 14 + +m[1]; },
       consts: { A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, DAC: 14, LED_BUILTIN: 13, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 },
       digital: [2, 4, 7, 8, 12, 13, 3, 5, 6, 9, 10, 11], analog: [14, 15, 16, 17], pwmPreferred: [3, 5, 6, 9, 10, 11], inputOnly: [],
@@ -616,7 +618,7 @@ window.IOTF = window.IOTF || {};
       level: 'basic'
     },
     unor4minima: {
-      name: 'Arduino UNO R4 Minima', tag: 'iotf-uno-r4-minima', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
+      name: 'Arduino UNO R4 Minima', family: 'renesas', tag: 'iotf-uno-r4-minima', vref: 5, adcMax: 1023, wifi: false, led: { pin: 13, prop: 'led13' },
       gpio(n) { if (/^\d+$/.test(n)) return +n; const m = /^A(\d)$/.exec(n); if (m) return 14 + +m[1]; },
       consts: { A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, DAC: 14, LED_BUILTIN: 13, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 },
       digital: [2, 4, 7, 8, 12, 13, 3, 5, 6, 9, 10, 11], analog: [14, 15, 16, 17], pwmPreferred: [3, 5, 6, 9, 10, 11], inputOnly: [],
@@ -625,7 +627,7 @@ window.IOTF = window.IOTF || {};
       level: 'advanced'
     },
     franzininho: {
-      name: 'Franzininho (ATtiny85)', tag: 'franzininho', vref: 5, adcMax: 1023, wifi: false, led: { pin: 1, prop: 'led1' },
+      name: 'Franzininho (ATtiny85)', family: 'avr', tag: 'franzininho', vref: 5, adcMax: 1023, wifi: false, led: { pin: 1, prop: 'led1' },
       gpio(n) { const m = /^PB(\d)$/.exec(n); if (m) return +m[1]; },
       consts: { A0: 5, A1: 2, A2: 4, A3: 3, LED_BUILTIN: 1, SDA: 0, SCL: 2 },
       digital: [0, 1, 2, 3, 4], analog: [2, 4, 3], pwmPreferred: [0, 1, 4], inputOnly: [],
@@ -634,6 +636,12 @@ window.IOTF = window.IOTF || {};
       level: 'advanced'
     }
   };
+  // add the boards drawn in boardkit.js and list them family by family
+  Object.assign(BOARDS0, window.IOTF_BOARDKIT ? window.IOTF_BOARDKIT.boards : {});
+  const ORDER = ['esp32', 'esp32s2', 'esp32s3', 'esp32c3', 'esp32c6', 'esp32h2', 'esp32p4', 's3box3', 'm5cores3', 'cyd', 'xiaoc3', 'xiaoc6', 'xiaos3',
+    'uno', 'nano', 'mega', 'attiny85', 'franzininho', 'franzwifi', 'unor4wifi', 'unor4minima', 'rp2040', 'pico', 'picow', 'pico2', 'pico2w', 'nucleoc031', 'nucleol031'];
+  const BOARDS = {};
+  ORDER.concat(Object.keys(BOARDS0)).forEach((k) => { if (BOARDS0[k] && !BOARDS[k]) BOARDS[k] = BOARDS0[k]; });
 
   /* ---------- parts ----------
    * kind: behaviour id used by runtime/editor
@@ -774,7 +782,14 @@ window.IOTF = window.IOTF || {};
     'iotf-relay4': ['Relay module 4 channel', 'switch รีเลย์'], 'ks2e-m-dc5': ['Relay KS2E', 'switch รีเลย์'], resistor: ['Resistor', 'ohm โอห์ม'], hx711: ['HX711 load cell amplifier', 'weight scale'],
     'iotf-rc522': ['RFID RC522 card reader', 'nfc บัตร'], 'iotf-neo6m': ['GPS NEO-6M', 'location พิกัด'], 'iotf-sx1278': ['LoRa SX1278 Ra-02', 'radio wireless ไร้สาย'], ds1307: ['RTC DS1307 real time clock', 'นาฬิกา เวลา'],
     'iotf-uno-r4-wifi': ['Arduino UNO R4 WiFi board', 'renesas ra4m1 esp32-s3 led matrix wifis3'], 'iotf-uno-r4-minima': ['Arduino UNO R4 Minima board', 'renesas ra4m1'],
-    'microsd-card': ['microSD card module', 'storage file เก็บไฟล์'], 'ir-receiver': ['IR receiver', 'infrared remote รีโมต']
+    'microsd-card': ['microSD card module', 'storage file เก็บไฟล์'], 'ir-receiver': ['IR receiver', 'infrared remote รีโมต'],
+    'iotf-esp32-s3': ['ESP32-S3 DevKitC-1 board', 'esp32s3 wifi bluetooth esp'], 'iotf-esp32-s2': ['ESP32-S2 DevKitM-1 board', 'esp32s2 wifi esp'], 'iotf-esp32-c3': ['ESP32-C3 DevKitM-1 board', 'esp32c3 risc-v wifi esp'],
+    'iotf-esp32-c6': ['ESP32-C6 DevKitC-1 board', 'esp32c6 wifi6 zigbee thread esp'], 'iotf-esp32-h2': ['ESP32-H2 DevKitM-1 board', 'esp32h2 zigbee thread ble esp'], 'iotf-esp32-p4': ['ESP32-P4 Function EV board', 'esp32p4 esp'],
+    'iotf-esp32-s3-box3': ['ESP32-S3-BOX-3', 'esp32 s3 box screen display จอ esp'], 'iotf-m5-cores3': ['M5Stack CoreS3', 'm5 core s3 esp32 screen จอ'], 'iotf-esp32-cyd': ['ESP32-2432S028R Cheap Yellow Display CYD', 'esp32 tft touch screen จอเหลือง'],
+    'iotf-xiao-esp32c3': ['Seeed XIAO ESP32-C3', 'xiao esp32c3 seeed'], 'iotf-xiao-esp32c6': ['Seeed XIAO ESP32-C6', 'xiao esp32c6 seeed'], 'iotf-xiao-esp32s3': ['Seeed XIAO ESP32-S3', 'xiao esp32s3 seeed'],
+    'iotf-pi-pico': ['Raspberry Pi Pico', 'rp2040 pico board ราสเบอร์รี่'], 'iotf-pi-pico-w': ['Raspberry Pi Pico W', 'rp2040 pico wifi board'], 'iotf-pi-pico2': ['Raspberry Pi Pico 2', 'rp2350 pico board'], 'iotf-pi-pico2-w': ['Raspberry Pi Pico 2 W', 'rp2350 pico wifi board'],
+    'iotf-nucleo-c031c6': ['STM32 Nucleo-64 C031C6', 'stm32 st nucleo board'], 'iotf-nucleo-l031k6': ['STM32 Nucleo-32 L031K6', 'stm32 st nucleo board'], 'iotf-attiny85': ['ATtiny85 chip', 'avr attiny digispark ic'],
+    'iotf-franzininho-wifi': ['Franzininho WiFi ESP32-S2', 'esp32s2 board']
   };
   Object.entries(EN).forEach(([k, [en, kw]]) => { if (P[k]) { P[k].en = en; P[k].kw = kw; } });
   // one lowercase string to search in: Thai name, English name, extra words, id and category

@@ -237,7 +237,7 @@
   function analogGpioDev(dev, pin) {
     pin = toGpio(pin);
     const B = dev.bd;
-    if (B !== IOTF.BOARDS.esp32 && typeof pin === 'number') {
+    if (B.family !== 'esp32' && typeof pin === 'number') {
       const first = B.consts.A0;
       if (first !== undefined && pin < first && pin < (B === IOTF.BOARDS.mega ? 16 : 8)) return first + pin;
     }
@@ -456,6 +456,12 @@
       ILI9341_BLACK: 0x0000, ILI9341_NAVY: 0x000F, ILI9341_DARKGREEN: 0x03E0, ILI9341_DARKCYAN: 0x03EF, ILI9341_MAROON: 0x7800, ILI9341_PURPLE: 0x780F, ILI9341_OLIVE: 0x7BE0,
       ILI9341_LIGHTGREY: 0xC618, ILI9341_DARKGREY: 0x7BEF, ILI9341_BLUE: 0x001F, ILI9341_GREEN: 0x07E0, ILI9341_CYAN: 0x07FF, ILI9341_RED: 0xF800, ILI9341_MAGENTA: 0xF81F,
       ILI9341_YELLOW: 0xFFE0, ILI9341_WHITE: 0xFFFF, ILI9341_ORANGE: 0xFD20, ILI9341_GREENYELLOW: 0xAFE5, ILI9341_PINK: 0xFC18,
+      TFT_BLACK: 0x0000, TFT_NAVY: 0x000F, TFT_DARKGREEN: 0x03E0, TFT_DARKCYAN: 0x03EF, TFT_MAROON: 0x7800, TFT_PURPLE: 0x780F, TFT_OLIVE: 0x7BE0, TFT_LIGHTGREY: 0xD69A, TFT_DARKGREY: 0x7BEF,
+      TFT_BLUE: 0x001F, TFT_GREEN: 0x07E0, TFT_CYAN: 0x07FF, TFT_RED: 0xF800, TFT_MAGENTA: 0xF81F, TFT_YELLOW: 0xFFE0, TFT_WHITE: 0xFFFF, TFT_ORANGE: 0xFDA0, TFT_GREENYELLOW: 0xB7E0, TFT_PINK: 0xFE19,
+      TFT_BROWN: 0x9A60, TFT_GOLD: 0xFEA0, TFT_SILVER: 0xC618, TFT_SKYBLUE: 0x867D, TFT_VIOLET: 0x915C, TFT_TRANSPARENT: 0x0120, TFT_GREY: 0x7BEF,
+      TL_DATUM: 0, TC_DATUM: 1, TR_DATUM: 2, ML_DATUM: 3, CL_DATUM: 3, MC_DATUM: 4, CC_DATUM: 4, MR_DATUM: 5, CR_DATUM: 5, BL_DATUM: 6, BC_DATUM: 7, BR_DATUM: 8, L_BASELINE: 9, C_BASELINE: 10, R_BASELINE: 11,
+      top_left: 0, top_center: 1, top_right: 2, middle_left: 3, middle_center: 4, middle_right: 5, bottom_left: 6, bottom_center: 7, bottom_right: 8,
+      BLACK565: 0, WHITE565: 0xFFFF,
       NEO_GRB: 82, NEO_RGB: 6, NEO_GRBW: 210, NEO_KHZ800: 0, NEO_KHZ400: 256,
       FILE_READ: 0, FILE_WRITE: 1, FILE_APPEND: 2, O_READ: 0, O_WRITE: 1, NO_KEY: '', SERIAL_8N1: 0x800001c,
       ENABLE_LED_FEEDBACK: 1, DISABLE_LED_FEEDBACK: 0, NEC: 8, PI: Math.PI, HALF_PI: Math.PI / 2, TWO_PI: Math.PI * 2, DEG_TO_RAD: Math.PI / 180, RAD_TO_DEG: 180 / Math.PI, EULER: Math.E,
@@ -531,7 +537,7 @@
     function check() { if (!sim.running || sim.curGen !== sim.gen) throw STOP; }
     env.attachInterrupt = (n, fn, mode) => {
       let g = n;
-      if (B !== IOTF.BOARDS.esp32 && B !== IOTF.BOARDS.rp2040 && (n === 0 || n === 1) && dev.intPinHint !== n) g = n === 0 ? 2 : 3;
+      if ((B.family === 'avr' || B.family === 'renesas') && (n === 0 || n === 1) && dev.intPinHint !== n) g = n === 0 ? 2 : 3;
       env.detachInterrupt(g);
       dev.ints.push({ gpio: g, fn, mode, last: undefined });
     };
@@ -943,23 +949,77 @@
         e.redraw && e.redraw();
       }
     };
-    env.Adafruit_ILI9341 = class extends GFX {
-      constructor() { super(240, 320); }
-      begin() {
-        this.p = mine(['tft'])[0];
-        if (!this.p) { warn('tft', 'ไม่พบจอ ILI9341 ในวงจร'); return; }
-        if (!busOk(this.p, ['CS', 'D/C', 'MOSI', 'SCK'])) { warn('tftbus', 'จอ ILI9341 ยังไม่ได้ต่อไฟหรือสาย SPI ครบ (CS, D/C, MOSI, SCK)'); this.p = null; return; }
-        const cv = el(this.p).canvas; this.ctx = cv ? cv.getContext('2d') : document.createElement('canvas').getContext('2d');
-        this._applyRot(); this.fillScreen(0);
+    // colour TFTs: an ILI9341 part on the canvas, or the screen built into the board (CYD, ESP32-S3-BOX-3, M5Stack CoreS3)
+    class ColorTFT extends GFX {
+      constructor(w = 240, h = 320) { super(240, 320); const cv = document.createElement('canvas'); cv.width = 240; cv.height = 320; this.ctx = cv.getContext('2d'); this.p = null; }
+      _attach(checkBus) {
+        const part = mine(['tft'])[0], be = el(dev.part), own = B.screen && be && be.canvas;
+        if (part) {
+          if (checkBus && !busOk(part, ['CS', 'D/C', 'MOSI', 'SCK'])) { warn('tftbus', 'จอ ILI9341 ยังไม่ได้ต่อไฟหรือสาย SPI ครบ (CS, D/C, MOSI, SCK)'); return false; }
+          this.p = part; this.cv = el(part).canvas;
+        } else if (own) { this.p = dev.part; this.cv = own; }
+        else { warn('tft', `ไม่พบจอสีในวงจร ใส่จอ TFT ILI9341 หรือใช้บอร์ดที่มีจอในตัว (${B.name} ไม่มีจอ)`); return false; }
+        if (this.cv) { this.ctx = this.cv.getContext('2d'); this.W = this.cv.width; this.H = this.cv.height; }
+        this._applyRot(); this.fillScreen(0); return true;
       }
-      _applyRot() { if (!this.ctx) return; const k = this.ctx; k.setTransform(1, 0, 0, 1, 0, 0); if (this.rot === 1) k.setTransform(0, 1, -1, 0, 240, 0); else if (this.rot === 2) k.setTransform(-1, 0, 0, -1, 240, 320); else if (this.rot === 3) k.setTransform(0, -1, 1, 0, 0, 320); }
+      begin() { return this._attach(true); }
+      _applyRot() { const k = this.ctx, W = this.W, H = this.H; k.setTransform(1, 0, 0, 1, 0, 0); if (this.rot === 1) k.setTransform(0, 1, -1, 0, W, 0); else if (this.rot === 2) k.setTransform(-1, 0, 0, -1, W, H); else if (this.rot === 3) k.setTransform(0, -1, 1, 0, 0, H); }
       _col(c) { c = c | 0; const r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31; return `rgb(${r * 255 / 31 | 0},${g * 255 / 63 | 0},${b * 255 / 31 | 0})`; }
-      fillScreen(c) { if (!this.ctx) return; const k = this.ctx; k.save(); k.setTransform(1, 0, 0, 1, 0, 0); k.fillStyle = this._col(c); k.fillRect(0, 0, 240, 320); k.restore(); }
-      print(v, f) { if (!this.ctx) return 0; return super.print(v, f); }
-      fillRect(...a) { if (this.ctx) super.fillRect(...a); } drawPixel(...a) { if (this.ctx) super.drawPixel(...a); }
-      readID() { return 0x9341; } invertDisplay() { } setAddrWindow() { } startWrite() { } endWrite() { }
+      fillScreen(c) { const k = this.ctx; k.save(); k.setTransform(1, 0, 0, 1, 0, 0); k.fillStyle = this._col(c); k.fillRect(0, 0, this.W, this.H); k.restore(); }
+      readID() { return 0x9341; } invertDisplay() { } setAddrWindow() { } startWrite() { } endWrite() { } setSwapBytes() { } pushImage() { } writecommand() { } writedata() { }
+    }
+    env.Adafruit_ILI9341 = class extends ColorTFT { };
+    // TFT_eSPI (and M5's Lcd): text fonts 1/2/4/6/7/8, datums, drawString/drawNumber/drawFloat
+    const TFT_FONT = { 1: 8, 2: 16, 4: 26, 6: 48, 7: 48, 8: 75 };
+    env.TFT_eSPI = class extends ColorTFT {
+      constructor(w, h) { super(w, h); this.font = 1; this.datum = 0; this.pad = 0; }
+      init() { return this._attach(false); } begin() { return this._attach(false); }
+      setCursor(x, y, f) { this.cx = x; this.cy = y; if (f) this.setTextFont(f); }
+      setTextFont(f) { this.font = TFT_FONT[f] ? f : 1; } setFreeFont(f) { this.font = f && f.h ? f.h : 4; } setTextDatum(d) { this.datum = d | 0; } getTextDatum() { return this.datum; }
+      setTextPadding(w) { this.pad = w | 0; } setTextColor(c, bg, fill) { super.setTextColor(c, bg); } loadFont() { } unloadFont() { }
+      fontHeight(f) { return (TFT_FONT[f || this.font] || 8) * this.size; }
+      _ctxFont(f) { const h = this.fontHeight(f); this.ctx.font = (f || this.font) === 1 ? `${h * 0.9}px "Courier New",monospace` : (f || this.font) === 7 ? `bold ${h}px "Courier New",monospace` : `${h * 0.86}px Arial,sans-serif`; return h; }
+      textWidth(s, f) { const k = this.ctx; k.save(); this._ctxFont(f); const w = Math.round(k.measureText(String(s)).width); k.restore(); return w; }
+      drawString(s, x, y, f) {
+        s = typeof s === 'number' ? String(s) : String(s == null ? '' : s); f = f || this.font; const k = this.ctx; k.save();
+        const h = this._ctxFont(f), w = Math.round(k.measureText(s).width), d = this.datum;
+        const col = d >= 9 ? d - 9 : d % 3, row = d >= 9 ? 3 : Math.floor(d / 3);
+        const x0 = Math.round(x - (col === 1 ? w / 2 : col === 2 ? w : 0)), y0 = Math.round(y - (row === 1 ? h / 2 : row === 2 ? h : row === 3 ? h * 0.75 : 0));
+        if (this.bg !== null) { const pw = Math.max(w, this.pad); k.fillStyle = this._col(this.bg); k.fillRect(x0 - (col === 1 ? (pw - w) / 2 : col === 2 ? pw - w : 0), y0, pw, h); }
+        k.textBaseline = 'top'; k.fillStyle = this._col(this.fg); k.fillText(s, x0, y0 + h * 0.08); k.restore(); this._dirty(); return w;
+      }
+      drawCentreString(s, x, y, f) { const d = this.datum; this.datum = 1; const w = this.drawString(s, x, y, f); this.datum = d; return w; }
+      drawCenterString(s, x, y, f) { return this.drawCentreString(s, x, y, f); }
+      drawRightString(s, x, y, f) { const d = this.datum; this.datum = 2; const w = this.drawString(s, x, y, f); this.datum = d; return w; }
+      drawNumber(n, x, y, f) { return this.drawString(String(Math.trunc(n)), x, y, f); }
+      drawFloat(v, dp, x, y, f) { return this.drawString(Number(v).toFixed(dp == null ? 2 : dp), x, y, f); }
+      drawChar(c, x, y, f) { return this.drawString(typeof c === 'number' ? String.fromCharCode(c) : c, x, y, f); }
+      print(v, f) {
+        if (this.font === 1) return super.print(v, f);
+        const s = fmtNum(v, f), h = this.fontHeight(); let n = 0; const d = this.datum; this.datum = 0;
+        for (const part of s.split(/(\n)/)) { if (part === '\n') { this.cx = 0; this.cy += h; continue; } if (part) { this.cx += this.drawString(part, this.cx, this.cy); n += part.length; } }
+        this.datum = d; return n;
+      }
+      println(v, f) { const n = this.print(v === undefined ? '' : v, f); this.cx = 0; this.cy += this.font === 1 ? 8 * this.size : this.fontHeight(); return n; }
+      drawWideLine(x0, y0, x1, y1, w, c) { const k = this.ctx; k.beginPath(); k.moveTo(x0, y0); k.lineTo(x1, y1); k.lineWidth = w; k.lineCap = 'round'; k.strokeStyle = this._col(c); k.stroke(); k.lineWidth = 1; }
+      drawWedgeLine(x0, y0, x1, y1, r0, r1, c) { this.drawWideLine(x0, y0, x1, y1, r0 + r1, c); }
+      fillSmoothRoundRect(x, y, w, h, r, c) { this.fillRoundRect(x, y, w, h, r, c); } fillSmoothCircle(x, y, r, c) { this.fillCircle(x, y, r, c); } drawSmoothCircle(x, y, r, c) { this.drawCircle(x, y, r, c); }
+      drawSmoothArc(x, y, r, ir, a0, a1, c) { const k = this.ctx; k.beginPath(); k.arc(x, y, (r + ir) / 2, (a0 + 90) * Math.PI / 180, (a1 + 90) * Math.PI / 180); k.lineWidth = Math.max(1, r - ir); k.strokeStyle = this._col(c); k.stroke(); k.lineWidth = 1; }
+      drawArc(x, y, r, ir, a0, a1, c) { this.drawSmoothArc(x, y, r, ir, a0, a1, c); }
+      fillRectHGradient(x, y, w, h, c1, c2) { const k = this.ctx, g = k.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, this._col(c1)); g.addColorStop(1, this._col(c2)); k.fillStyle = g; k.fillRect(x, y, w, h); }
+      fillRectVGradient(x, y, w, h, c1, c2) { const k = this.ctx, g = k.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, this._col(c1)); g.addColorStop(1, this._col(c2)); k.fillStyle = g; k.fillRect(x, y, w, h); }
+      fillEllipse(x, y, rx, ry, c) { const k = this.ctx; k.beginPath(); k.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); k.fillStyle = this._col(c); k.fill(); }
+      drawEllipse(x, y, rx, ry, c) { const k = this.ctx; k.beginPath(); k.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); k.strokeStyle = this._col(c); k.stroke(); }
+      alphaBlend(a, fg, bg) { const m = (c, s, n) => (c >> s) & n, f = a / 255, mix = (s, n) => Math.round(m(fg, s, n) * f + m(bg, s, n) * (1 - f)) << s; return mix(11, 31) | mix(5, 63) | mix(0, 31); }
+      setBrightness() { } getTouch() { return false; } setCallback() { }
     };
-    env.Adafruit_ILI9341.prototype.ctx = null;
+    // M5Stack (M5Unified / M5CoreS3): M5.begin(), M5.Lcd / M5.Display, buttons
+    const m5lcd = new env.TFT_eSPI();
+    const btn = { wasPressed: () => false, wasReleased: () => false, isPressed: () => false, wasClicked: () => false, pressedFor: () => false, isHolding: () => false };
+    env.M5 = { config: () => ({}), begin() { m5lcd.init(); m5lcd.setTextFont(1); return true; }, update() { }, Lcd: m5lcd, Display: m5lcd, BtnA: btn, BtnB: btn, BtnC: btn, BtnPWR: btn,
+      Touch: { getCount: () => 0, getDetail: () => ({ x: 0, y: 0, wasPressed: () => false, isPressed: () => false }) },
+      Power: { getBatteryLevel: () => 100, getBatteryVoltage: () => 4100, isCharging: () => false }, Speaker: { tone() { }, stop() { }, setVolume() { } } };
+    env.CoreS3 = env.M5;
 
     // --- NeoPixel
     env.Adafruit_NeoPixel = class {
@@ -1280,7 +1340,7 @@
     env.memcmp = (a, b, n) => { for (let i = 0; i < n; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0; };
     // ESP-NOW
     const now = dev.espnow = { on: false, recv: null, sent: null };
-    env.esp_now_init = () => { if (B !== IOTF.BOARDS.esp32) { warn('nowb', `ESP-NOW ใช้ได้กับ ESP32 เท่านั้น (${B.name})`); return -1; } now.on = true; return 0; };
+    env.esp_now_init = () => { if (B.family !== 'esp32' || !B.wifi) { warn('nowb', `ESP-NOW ใช้ได้กับ ESP32 ที่มี WiFi เท่านั้น (${B.name})`); return -1; } now.on = true; return 0; };
     env.esp_now_deinit = () => { now.on = false; return 0; };
     env.esp_now_register_recv_cb = (fn) => { now.recv = fn; return 0; };
     env.esp_now_register_send_cb = (fn) => { now.sent = fn; return 0; };

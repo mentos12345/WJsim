@@ -8,7 +8,7 @@
   const board = () => ed.boardDef() || IOTF.BOARDS.esp32;
   function pinField(analog) {
     return new BL.FieldDropdown(function () {
-      const b = board(); const list = (analog ? b.blockAnalog : b.blockPins).map((p) => [/^\d+$/.test(p) && b === IOTF.BOARDS.esp32 ? 'GPIO' + p : p, p]);
+      const b = board(); const list = (analog ? b.blockAnalog : b.blockPins).map((p) => [/^\d+$/.test(p) && b.family === 'esp32' ? 'GPIO' + p : p, p]);
       const v = this && this.getValue && this.getValue();
       if (v && !list.some((o) => o[1] === v)) list.push([v, v]);
       return list;
@@ -74,7 +74,7 @@
   def('iotf_ph', function () { this.appendDummyInput().appendField('ค่า pH ขา').appendField(pinField(true), 'PIN'); val(this, COL.sensor, 'Number'); });
   def('iotf_tds', function () { this.appendDummyInput().appendField('ค่า TDS (ppm) ขา').appendField(pinField(true), 'PIN'); val(this, COL.sensor, 'Number'); });
   // outputs
-  const pinOrNone = () => new BL.FieldDropdown(function () { const b = board(); return [['ไม่ใช้', '-1']].concat(b.blockPins.map((p) => [/^\d+$/.test(p) && b === IOTF.BOARDS.esp32 ? 'GPIO' + p : p, p])); });
+  const pinOrNone = () => new BL.FieldDropdown(function () { const b = board(); return [['ไม่ใช้', '-1']].concat(b.blockPins.map((p) => [/^\d+$/.test(p) && b.family === 'esp32' ? 'GPIO' + p : p, p])); });
   def('iotf_motor', function () {
     this.appendDummyInput().appendField('มอเตอร์ DC').appendField(new BL.FieldDropdown([['เดินหน้า', '1'], ['ถอยหลัง', '-1'], ['หยุด', '0']]), 'DIR');
     this.appendValueInput('SPEED').setCheck('Number').appendField('ความเร็ว');
@@ -213,7 +213,7 @@
   const serial = () => G.setups.set('serial', 'Serial.begin(115200);');
   const pm = (pin, mode) => { if (!G.setups.has('pm' + pin)) G.setups.set('pm' + pin, `pinMode(${pin}, ${mode});`); };
   const adcMax = () => board().adcMax, vref = () => board().vref;
-  const isEsp = () => board() === IOTF.BOARDS.esp32;
+  const isEsp = () => board().family === 'esp32';
   const wifiInc = () => (isEsp() ? 'WiFi.h' : board().wifiLib || 'WiFiNINA.h');
 
   F.iotf_main = (b) => { G.setupCode = G.statementToCode(b, 'SETUP'); G.loopCode = G.statementToCode(b, 'LOOP'); return ''; };

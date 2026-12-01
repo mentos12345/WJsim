@@ -408,6 +408,12 @@
   const I2C_KINDS = new Set(['lcd', 'oled', 'mpu', 'bme', 'bh1750', 'rtc', 'oximeter']);
   const ADC2 = [0, 2, 4, 12, 13, 14, 15, 25, 26, 27];
   const basicMode = () => ed.isBasic();
+  // the board's analog-capable pins, named as printed on the board (A0–A5, GP26–GP28, 1–10 …)
+  function analogNames(bd, bpart) {
+    const info = bpart && ed.els[bpart.id] ? ed.els[bpart.id].el.pinInfo || [] : [], set = new Set(bd.analog || []), seen = new Set();
+    const names = info.map((q) => q.name).filter((n) => { const g = bd.gpio(n); if (g === undefined || !set.has(g) || seen.has(g)) return false; seen.add(g); return true; }).map((n) => n.replace(/\.\d+$/, ''));
+    return names.length ? (names.length > 6 ? names.slice(0, 6).join(', ') + ' …' : names.join(', ')) : 'ขาอนาล็อก';
+  }
   function wireChecks(nets, out) {
     const pn = (x) => String(x).replace(/\.\d+$/, '');
     // the wires that join this pin to the rest of the circuit (straight from it, or the board end of its net)
@@ -445,8 +451,8 @@
         const wantsAnalog = q.analog || /^(AO|AOUT|Po|VERT|HORZ)$/.test(q.name) || (ANALOG_KINDS.has(d.kind) && /^(SIG|OUT|S|A)$/.test(q.name)) || (p.type === 'iotf-waterlevel' && q.name === 'S');
         if (wantsAnalog && bd) {
           const analog = new Set((bd.analog || []).concat((bd.blockAnalog || []).map((x) => bd.gpio(x)).filter((x) => x !== undefined)));
-          if (bd === IOTF.BOARDS.esp32 && ADC2.includes(g)) say('warn', p, q.name, `${name}: ${q.name} ต่อที่ ${pn(bp.pin)} ขานี้อ่าน analog ไม่ได้ตอนเปิด WiFi ย้ายไป D32–D35, VP หรือ VN`, bp);
-          else if (!analog.has(g)) say('err', p, q.name, `${name}: ${q.name} ให้ค่าอนาล็อก แต่ต่อที่ ${pn(bp.pin)} ซึ่งอ่าน analog ไม่ได้ ย้ายไป${bd === IOTF.BOARDS.esp32 ? ' D32–D35, VP หรือ VN' : ' A0–A5'}`, bp);
+          if (bd.classic && ADC2.includes(g)) say('warn', p, q.name, `${name}: ${q.name} ต่อที่ ${pn(bp.pin)} ขานี้อ่าน analog ไม่ได้ตอนเปิด WiFi ย้ายไป D32–D35, VP หรือ VN`, bp);
+          else if (!analog.has(g)) say('err', p, q.name, `${name}: ${q.name} ให้ค่าอนาล็อก แต่ต่อที่ ${pn(bp.pin)} ซึ่งอ่าน analog ไม่ได้ ย้ายไป${bd === IOTF.BOARDS.esp32 ? ' D32–D35, VP หรือ VN' : ' ' + analogNames(bd, ed.part(bp.board))}`, bp);
         }
         // I2C on other pins than the board's SDA/SCL
         if (I2C_KINDS.has(d.kind) && bd && bd.i2c) {
